@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بنك أسئلة الجراحة (90 MCQ + Matching) — جامعة العميد</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+    .mcq-option {
+      transition: all 0.15s ease;
+    }
+    .mcq-option:hover:not(:disabled) {
+      transform: translateX(-2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Static Header (NOT sticky/fixed so it never bothers you while scrolling) -->
+  <header class="bg-gradient-to-l from-slate-900 via-sky-900 to-cyan-900 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
+            <i data-lucide="clipboard-check" class="w-6 h-6 text-cyan-300"></i>
+          </div>
+          <div>
+            <h1 class="text-xl md:text-2xl font-extrabold">بنك أسئلة الجراحة التفاعلي — جامعة العميد</h1>
+            <p class="text-xs md:text-sm text-cyan-200">180 سؤال MCQ (20 لكل ملف) + أسئلة Matching + ملخص تلقائي للأخطاء</p>
+          </div>
+        </div>
+        <button id="btn-reset-all" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 border border-rose-400/40 text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          إعادة تعيين الكل
+        </button>
+      </div>
+
+      <!-- Score Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+        <div class="bg-white/10 rounded-xl p-2.5 border border-white/10">
+          <div class="text-xs text-cyan-200">إجمالي المحلول</div>
+          <div id="stat-answered" class="text-lg font-extrabold ltr">0 / 180</div>
+        </div>
+        <div class="bg-emerald-500/20 rounded-xl p-2.5 border border-emerald-400/30">
+          <div class="text-xs text-emerald-200">إجابات صحيحة</div>
+          <div id="stat-correct" class="text-lg font-extrabold text-emerald-300 ltr">0</div>
+        </div>
+        <div class="bg-rose-500/20 rounded-xl p-2.5 border border-rose-400/30">
+          <div class="text-xs text-rose-200">الأخطاء</div>
+          <div id="stat-wrong" class="text-lg font-extrabold text-rose-300 ltr">0</div>
+        </div>
+        <div class="bg-amber-500/20 rounded-xl p-2.5 border border-amber-400/30">
+          <div class="text-xs text-amber-200">نتيجة Matching</div>
+          <div id="stat-matching" class="text-lg font-extrabold text-amber-300 ltr">0 / 30</div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex flex-wrap gap-2 pt-1" id="main-nav">
+        <button data-view="mcqs" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-cyan-400 text-slate-950 shadow transition flex items-center gap-1.5">
+          <i data-lucide="list-checks" class="w-4 h-4"></i>
+          <span>الأسئلة (180 MCQ)</span>
+        </button>
+        <button data-view="matching" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+          <i data-lucide="git-compare" class="w-4 h-4"></i>
+          <span>أسئلة التوصيل (Matching)</span>
+        </button>
+        <button data-view="mistakes" class="nav-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+          <span>ملخص الأخطاء (<span id="nav-err-count">0</span>)</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+    <!-- VIEW 1: 90 MCQs (10 per file) -->
+    <section id="view-mcqs" class="space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <label class="block text-xs font-bold text-slate-600 mb-2">اختر الملف (20 سؤالاً لكل ملف):</label>
+        <div id="file-filter-pills" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+      </div>
+
+      <div id="mcq-container" class="space-y-4"></div>
+    </section>
+
+    <!-- VIEW 2: MATCHING QUESTIONS -->
+    <section id="view-matching" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">أسئلة التوصيل (<span class="ltr">Matching Questions</span>)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">اختر الإجابة المطابقة لكل عبارة من القائمة المنسدلة، ثم اضغط «تحقق» لعرض النتيجة والشرح القصير.</p>
+        </div>
+      </div>
+      <div id="matching-container" class="space-y-5"></div>
+    </section>
+
+    <!-- VIEW 3: MISTAKES SUMMARY -->
+    <section id="view-mistakes" class="hidden space-y-5">
+      <div id="mistakes-container" class="space-y-5"></div>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-xs py-4 text-center mt-8">
+    University of Al-Ameed • Department of Surgery • 180 MCQs (20/file) + Matching + Mistakes Summary
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 9 FILES METADATA
+    // =========================================================================
+    const FILES = [
+      { id: 1, name: "عبدالرزاق.pdf", title: "Introduction to Surgery", titleAr: "مقدمة في علم الجراحة" },
+      { id: 2, name: "الشريفي.pdf", title: "Wounds, Healing & Tissue Repair", titleAr: "الجروح والالتئام وإصلاح الأنسجة" },
+      { id: 3, name: "صفاء٢.pdf", title: "Key Catabolic Elements of Flow Phase", titleAr: "العناصر الهدمية لمرحلة التدفق" },
+      { id: 4, name: "صفاء٧.pdf", title: "Abdominal Wall Incisions & Sutures", titleAr: "شقوق جدار البطن والخيوط" },
+      { id: 5, name: "صفاء .pdf", title: "Metabolic Response to Injury", titleAr: "الاستجابة الأيضية للإصابة" },
+      { id: 6, name: "صفاء ٤.pdf", title: "Intestinal Resection & Nutrition", titleAr: "استئصال الأمعاء والتغذية" },
+      { id: 7, name: "صفاء٦.pdf", title: "Cysts, Ulcer, Sinus & Fistula", titleAr: "الأكياس والقرح والجيوب والنواسير" },
+      { id: 8, name: "صفاء٣.pdf", title: "Nutrition & Fluid Therapy", titleAr: "التغذية والعلاج بالسوائل" },
+      { id: 9, name: "صفاء٥.pdf", title: "Severe Trauma Management", titleAr: "إدارة الرضوح الشديدة" }
+    ];
+
+    // =========================================================================
+    // 90 MCQs — EXACTLY 10 QUESTIONS PER FILE (9 x 10 = 90)
+    // =========================================================================
+    const MCQS = [
+      // FILE 1 (10)
+      { id: 1, fileId: 1, q: "Which of the following is NOT one of the three major historical obstacles in surgery?", opts: ["Pain", "Bleeding", "Infection", "Malnutrition"], ans: 3, exp: "العقبات الثلاث الكبرى قبل الثورة الصناعية كانت: الألم (Pain) والنزيف (Bleeding) والعدوى (Infection)." },
+      { id: 2, fileId: 1, q: "Which procedure is considered the oldest known surgery in history?", opts: ["Appendectomy", "Burr holes or craniotomy", "Cholecystectomy", "Skin grafting"], ans: 1, exp: "أقدم عملية جراحية معروفة هي ثقب الجمجمة (Burr holes or craniotomy)." },
+      { id: 3, fileId: 1, q: "Which substances were used in the oldest anaesthesia techniques?", opts: ["Alcohol or opium", "Ether or halothane", "Propofol or ketamine", "Lidocaine or procaine"], ans: 0, exp: "الكحول والأفيون (Alcohol or opium) من أقدم وسائل التخدير." },
+      { id: 4, fileId: 1, q: "According to the degree of URGENCY, 'Urgent surgery' must be performed within:", opts: ["Minutes without delay", "1–2 days", "2–4 weeks", "6 months"], ans: 1, exp: "الطارئة (Emergency) فوراً، والمستعجلة (Urgent) خلال 1–2 يوم، والمبرمجة (Elective) لاحقاً." },
+      { id: 5, fileId: 1, q: "Pre-operative NPO (fasting) for 6–8 hours is ordered mainly to reduce the risk of:", opts: ["Hypothermia", "Aspiration if the patient vomits", "Wound infection", "Post-op bleeding"], ans: 1, exp: "الصيام 6–8 ساعات يقلل محتوى المعدة لتجنب خطر الاستنشاق الرئوي (Aspiration) عند القيء." },
+      { id: 6, fileId: 1, q: "Surgeons and assistants must scrub their hands, wrists, and forearms for at least:", opts: ["30 seconds", "1 minute", "4 minutes", "15 minutes"], ans: 2, exp: "يجب غسل اليدين والمعصمين والساعدين لمدة لا تقل عن 4 دقائق قبل ارتداء القفازات المعقمة." },
+      { id: 7, fileId: 1, q: "Which surgical procedure means 'tying off blood vessels, ducts, or tubes'?", opts: ["Excision", "Debridement", "Ligation", "Arthrodesis"], ans: 2, exp: "Ligation تعني ربط الأوعية أو القنوات؛ بينما Excision استئصال وDebridement تنظيف الأنسجة الميتة." },
+      { id: 8, fileId: 1, q: "An opening (stoma) created between the kidney and the skin is called:", opts: ["Colostomy", "Nephrostomy", "Tracheostomy", "Gastrostomy"], ans: 1, exp: "Nephrostomy: فتحة بين الكلية والجلد؛ Colostomy: بالأمعاء الغليظة؛ Tracheostomy: بالقصبة الهوائية." },
+      { id: 9, fileId: 1, q: "Uniting two bones at a joint (joint fusion) is termed:", opts: ["Arthroscopy", "Arthrodesis", "Cystoscopy", "Laparoscopy"], ans: 1, exp: "Arthrodesis هو دمج المفصل، بينما Arthroscopy هو تنظير المفصل." },
+      { id: 10, fileId: 1, q: "Immediately after completion of surgery, the patient is transferred to the:", opts: ["Surgical ward", "Post-anesthesia care unit (PACU)", "Pre-operative holding area", "Home"], ans: 1, exp: "يُنقل المريض أولاً لوحدة الإفاقة (PACU) للمراقبة اللصيقة ثم للردهة الجراحية." },
+
+      // FILE 2 (10)
+      { id: 11, fileId: 2, q: "The inflammatory phase of wound healing typically lasts:", opts: ["2–3 hours", "2–3 days", "2–3 weeks", "12 weeks"], ans: 1, exp: "تستمر المرحلة الالتهابية 2–3 أيام، والتكاثرية من اليوم 3 إلى الأسبوع 3." },
+      { id: 12, fileId: 2, q: "Which vitamin is required by fibroblasts to produce collagen?", opts: ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin K"], ans: 2, exp: "تحتاج الأرومات الليفية (Fibroblasts) إلى فيتامين C لتصنيع الكولاجين." },
+      { id: 13, fileId: 2, q: "During the remodelling phase, Type I collagen replaces Type III until reaching a ratio of:", opts: ["1:1", "2:1", "4:1", "10:1"], ans: 2, exp: "يحل كولاجين Type I محل Type III حتى نسبة 4:1." },
+      { id: 14, fileId: 2, q: "Maximal tensile strength of a healed wound is reached at week 12 and equals what % of normal skin?", opts: ["50%", "65%", "80%", "100%"], ans: 2, exp: "تصل قوة الشد للذروة في الأسبوع 12 بنسبة 80% من قوة الجلد السليم (ولا تصل 100% أبداً)." },
+      { id: 15, fileId: 2, q: "Following nerve injury, what degeneration occurs DISTAL to the wound?", opts: ["Wallerian degeneration", "Traumatic degeneration to last node of Ranvier", "Neuroma formation", "Callus formation"], ans: 0, exp: "بعيداً عن الجرح يحدث Wallerian degeneration، وقريباً يحدث تنكس حتى آخر عقدة رانفييه." },
+      { id: 16, fileId: 2, q: "A severed tendon lacks tensile strength and must be protected by splintage for:", opts: ["3–5 days", "1–2 weeks", "3–6 weeks", "12 weeks"], ans: 2, exp: "يفتقر الوتر لقوة الشد لمدة 3–6 أسابيع لذا يجب تثبيته بجبيرة (Splintage)." },
+      { id: 17, fileId: 2, q: "Leaving a contaminated wound open initially and closing it after 72 hours is called:", opts: ["Primary intention", "Secondary intention", "Delayed primary (tertiary) intention", "Spontaneous healing"], ans: 2, exp: "تأخير الإغلاق حتى تتحسن ظروف الجرح يسمى Delayed primary أو Tertiary intention." },
+      { id: 18, fileId: 2, q: "During wound debridement, all devitalised tissue is excised EXCEPT:", opts: ["Fat", "Skin", "Nerves, vessels, and tendons", "Damaged muscle"], ans: 2, exp: "يجب الحفاظ على الأعصاب والأوعية الدموية والأوتار وعدم استئصالها أثناء التنضير." },
+      { id: 19, fileId: 2, q: "Muscle viability during debridement is judged by Colour, Bleeding pattern, and:", opts: ["Length", "Contractility", "Thickness", "Temperature"], ans: 1, exp: "تُقيَّم حيوية العضلة باللون ونمط النزف والانقباض (Contractility)." },
+      { id: 20, fileId: 2, q: "An untreated haematoma may eventually:", opts: ["Calcify", "Turn into a neuroma", "Become a tidy wound", "Cause osteomyelitis immediately"], ans: 0, exp: "الورم الدموي غير المعالج قد يتكلس (Calcify)، ويُفرغ إذا كان كبيراً أو مؤلماً أو يضغط عصباً." },
+
+      // FILE 3 (10)
+      { id: 21, fileId: 3, q: "The majority of trauma patients demonstrate energy expenditure how much above resting values?", opts: ["5–10%", "15–25%", "50–75%", "100%"], ans: 1, exp: "يرتفع صرف الطاقة لدى مرضى الرضوح بنسبة 15–25% فوق الراحة." },
+      { id: 22, fileId: 3, q: "Which muscle type appears to be mostly spared during catabolic protein loss?", opts: ["Peripheral skeletal muscle", "Respiratory muscles", "Gut smooth muscle", "Cardiac muscle"], ans: 3, exp: "عضلة القلب تُحفظ غالباً أثناء الهدم العضلي." },
+      { id: 23, fileId: 3, q: "What is the daily protein turnover rate of the liver?", opts: ["1–2% per day", "5% per day", "10–20% per day", "50% per day"], ans: 2, exp: "تجدد البروتين في الكبد 10–20% يومياً (بينما العضلات الهيكلية 1–2% يومياً)." },
+      { id: 24, fileId: 3, q: "Which cytokine in particular promotes hepatic synthesis of positive acute phase proteins (CRP, fibrinogen)?", opts: ["IL-2", "IL-6", "IL-10", "IFN-gamma"], ans: 1, exp: "IL-6 هو المحفز الأساسي للكبد لإنتاج CRP والفيبرينوجين." },
+      { id: 25, fileId: 3, q: "Following routine upper abdominal surgery, insulin resistance persists for:", opts: ["24 hours", "3 days", "2 weeks", "6 months"], ans: 2, exp: "تستمر مقاومة الإنسولين لمدة أسبوعين بعد جراحة أعلى البطن، وتعالج بتسريب الإنسولين الوريدي." },
+      { id: 26, fileId: 3, q: "In an average 70 kg male, what is the fat mass?", opts: ["13 kg", "23 kg", "33 kg", "42 kg"], ans: 0, exp: "رجل 70 كغم: الدهون 13 كغم، البروتين 12 كغم، الماء 42 كغم، المعادن 3 كغم." },
+      { id: 27, fileId: 3, q: "Loss of 1 g of nitrogen in urine is equivalent to the breakdown of how much wet lean tissue?", opts: ["14 g", "36 g", "50 g", "70 g"], ans: 1, exp: "فقدان 1 غم نيتروجين في البول يعادل تحطم 36 غم من النسيج الرطب الخالي من الدهون." },
+      { id: 28, fileId: 3, q: "Even mild hypothermia causes a how-many-fold increase in post-op cardiac arrhythmias?", opts: ["Two to threefold", "Fivefold", "Tenfold", "No increase"], ans: 0, exp: "انخفاض الحرارة الطفيف يضاعف اضطرابات نظم القلب 2–3 مرات." },
+      { id: 29, fileId: 3, q: "During starvation, the brain has an obligate daily glucose requirement of:", opts: ["25 g/day", "50 g/day", "100 g/day", "200 g/day"], ans: 2, exp: "يحتاج الدماغ 100 غم غلوكوز يومياً بشكل إلزامي." },
+      { id: 30, fileId: 3, q: "Which of the following is an avoidable factor that compounds the metabolic response to injury?", opts: ["Early mobilisation", "Normothermia", "Immobility", "Minimal access surgery"], ans: 2, exp: "عدم الحركة (Immobility) محفز قوي لضمور العضلات؛ والتحريك المبكر يقي منه." },
+
+      // FILE 4 (10)
+      { id: 31, fileId: 4, q: "Skin incisions placed parallel to which lines result in a better scar?", opts: ["Langer's lines", "Midclavicular lines", "Transpyloric lines", "Linea alba"], ans: 0, exp: "خطوط لانجر (Langer's lines) تمثل اتجاه ألياف الكولاجين في الأدمة." },
+      { id: 32, fileId: 4, q: "Which abdominal incision is almost bloodless, divides no muscle fibres, and injures no nerves?", opts: ["Paramedian", "Midline", "Kocher's subcostal", "Pfannenstiel"], ans: 1, exp: "الشق الناصف (Midline) يمر بالخط الأبيض دون قطع عضلات أو أعصاب." },
+      { id: 33, fileId: 4, q: "Right Kocher's subcostal incision affords excellent exposure to the:", opts: ["Appendix", "Gallbladder and biliary tract", "Spleen", "Urinary bladder"], ans: 1, exp: "كوخر الأيمن يكشف المرارة والقنوات الصفراوية؛ والأيسر يكشف الطحال." },
+      { id: 34, fileId: 4, q: "McBurney's gridiron (muscle-splitting) incision is the incision of choice for:", opts: ["Cholecystectomy", "Appendectomy", "Splenectomy", "Caesarean section"], ans: 1, exp: "شق ماكبيرني هو الشق المفضل لاستئصال الزائدة الدودية." },
+      { id: 35, fileId: 4, q: "Pfannenstiel incision is located in the:", opts: ["Epigastric region", "Right subcostal region", "Transverse suprapubic region", "Left paramedian region"], ans: 2, exp: "شق فانينستيل شق مستعرض فوق العانة (Suprapubic) لجراحات الحوض والقيصرية." },
+      { id: 36, fileId: 4, q: "In the Metric (EurPh) system, suture size 3.5 corresponds to which USP size?", opts: ["3-0", "2-0", "0", "2"], ans: 2, exp: "Metric 3.5 (0.350–0.399 mm) يساوي USP 0." },
+      { id: 37, fileId: 4, q: "Sutures used in the biliary or urinary tract MUST be:", opts: ["Absorbable", "Non-absorbable braided", "Silk", "Stainless steel"], ans: 0, exp: "يجب أن تكون ممتصة (Absorbable) لتجنب تكوّن الحصى حول الخيط." },
+      { id: 38, fileId: 4, q: "For vascular anastomosis, which suture is best to avoid platelet adherence and distal embolisation?", opts: ["Plain catgut", "Non-absorbable monofilament (e.g. Prolene)", "Braided silk", "Vicryl rapide"], ans: 1, exp: "الأوعية الدموية تتطلب خيطاً غير ممتص وأحادي الخيط (Non-absorbable monofilament)." },
+      { id: 39, fileId: 4, q: "Natural biological sutures such as catgut are broken down by:", opts: ["Hydrolysis", "Proteolysis", "Oxidation", "Calcification"], ans: 1, exp: "الخيوط الطبيعية تتحلل بالـ Proteolysis، والصناعية بالـ Hydrolysis." },
+      { id: 40, fileId: 4, q: "Round-bodied needles separate tissue fibres and are commonly used in:", opts: ["Skin and fascia", "Intestinal and cardiovascular surgery", "Tendon repair", "Bone fixation"], ans: 1, exp: "الإبر الدائرية (Round-bodied) للأمعاء والأوعية، والقاطعة (Cutting) للجلد واللفافة." },
+
+      // FILE 5 (10)
+      { id: 41, fileId: 5, q: "The proinflammatory state after major injury evolves into which immunosuppressive syndrome?", opts: ["SIRS", "CARS", "MODS", "ARDS"], ans: 1, exp: "متلازمة CARS (Compensatory Anti-inflammatory Response Syndrome) تسبب تثبيط المناعة." },
+      { id: 42, fileId: 5, q: "Hypothalamic CRF stimulates the anterior pituitary to release:", opts: ["ACTH", "TSH", "ADH", "Aldosterone"], ans: 0, exp: "CRF يحفز ACTH الذي يحفز إفراز الكورتيزول من الغدة الكظرية." },
+      { id: 43, fileId: 5, q: "Which of the following are functions of Growth Hormone (GH) in injury?", opts: ["Lipolytic, insulin-antagonising, proinflammatory", "Hypoglycaemic and anti-inflammatory", "Decreasing BMR", "Promoting lipid storage"], ans: 0, exp: "وظائف GH في الشدة: محلل للدهون، مضاد للإنسولين، ومؤجج للالتهاب." },
+      { id: 44, fileId: 5, q: "The chronic phase of the neuroendocrine response to injury is characterised by:", opts: ["Active pituitary hypersecretion", "Hypothalamic suppression and low target organ hormones", "Elevated T3", "Increased insulin sensitivity"], ans: 1, exp: "الطور المزمن يتميز بتثبيط تحت المهاد وانخفاض الهرمونات المستهدفة مسبباً الهزال." },
+      { id: 45, fileId: 5, q: "Proinflammatory cytokines (IL-1, TNF-α, IL-6, IL-8) are produced within:", opts: ["The first 24 hours", "Days 5–7", "2 weeks", "1 month"], ans: 0, exp: "تُفرز السيتوكينات الالتهابية خلال أول 24 ساعة بعد الإصابة." },
+      { id: 46, fileId: 5, q: "How long does the 'Ebb phase' typically last?", opts: ["1–2 hours", "24–48 hours", "3–10 days", "Weeks"], ans: 1, exp: "مرحلة الجزر (Ebb phase) تبدأ وقت الإصابة وتستمر 24–48 ساعة." },
+      { id: 47, fileId: 5, q: "Which of the following is characteristic of the Ebb phase?", opts: ["Increased BMR", "Increased cardiac output", "Hypovolaemia, hypothermia, and lactic acidosis", "Hyperthermia"], ans: 2, exp: "تتميز بنقص الحجم، انخفاض BMR والنتاج القلبي، انخفاض الحرارة، وحماض لاكتيكي." },
+      { id: 48, fileId: 5, q: "The main physiological role of the Ebb phase is to:", opts: ["Conserve circulating volume and energy stores", "Induce leukocytosis", "Promote collagen remodelling", "Increase urine output"], ans: 0, exp: "دورها الأساسي الحفاظ على الحجم الدائر ومخازن الطاقة." },
+      { id: 49, fileId: 5, q: "The hypermetabolic Flow phase corresponds clinically to:", opts: ["CARS", "SIRS", "Chronic wasting", "Hypovolaemic shock"], ans: 1, exp: "مرحلة المد (Flow phase) توافق متلازمة SIRS." },
+      { id: 50, fileId: 5, q: "The catabolic subdivision of the Flow phase lasts approximately:", opts: ["24–48 hours", "3–10 days", "3–6 weeks", "6 months"], ans: 1, exp: "الطور الهدمي يستمر 3–10 أيام، يليه الطور البنائي (Anabolic) لأسابيع." },
+
+      // FILE 6 (10)
+      { id: 51, fileId: 6, q: "Up to what % of the small intestine can be removed without permanent deleterious effects?", opts: ["20%", "50%", "75%", "90%"], ans: 1, exp: "يمكن استئصال حتى 50% من الأمعاء الدقيقة دون أثر دائم." },
+      { id: 52, fileId: 6, q: "Short Bowel Syndrome arises when remaining small intestine is less than:", opts: ["50 cm", "150 cm", "250 cm", "350 cm"], ans: 1, exp: "بقاء أقل من 150 سم من الأمعاء الدقيقة يسبب متلازمة الأمعاء القصيرة (SBS)." },
+      { id: 53, fileId: 6, q: "The ileum is the ONLY site of absorption of:", opts: ["Iron and folate", "Vitamin B12 and bile salts", "Calcium and vitamin D", "Glucose and amino acids"], ans: 1, exp: "اللفائفي (Ileum) هو الموقع الوحيد لامتصاص فيتامين B12 والأملاح الصفراوية." },
+      { id: 54, fileId: 6, q: "Loss of 100 cm of ileum causes steatorrhoea, which is treated with:", opts: ["Oral cholestyramine to bind bile salts", "IV albumin", "Oral vitamin C", "Subcutaneous insulin"], ans: 0, exp: "يُعالج الإسهال الدهني الناتج عن فقدان الأملاح الصفراوية بـ Oral cholestyramine." },
+      { id: 55, fileId: 6, q: "Which renal complication is associated with Short Bowel Syndrome?", opts: ["Hyperoxaluria predisposing to renal stones", "Glomerulonephritis", "Nephrotic syndrome", "Polycystic kidneys"], ans: 0, exp: "زيادة امتصاص الأوكسالات في القولون (Hyperoxaluria) تسبب حصى الكلى." },
+      { id: 56, fileId: 6, q: "Nutritional support is indicated after how many days of inadequate oral intake?", opts: ["1 day", "2 days", "5 days", "14 days"], ans: 2, exp: "الاستطباب هو 5 أيام من عدم كفاية المدخول (أو أقل في من يعاني سوء تغذية مسبقاً)." },
+      { id: 57, fileId: 6, q: "The position of a fine-bore nasogastric feeding tube is confirmed using:", opts: ["Ultrasound", "Plain abdominal radiography", "CT scan", "MRI"], ans: 1, exp: "يُتأكد من موضع الأنبوب باستخدام أشعة البطن السينية البسيطة (Plain abdominal radiography)." },
+      { id: 58, fileId: 6, q: "For prolonged enteral feeding (4–6 weeks), which tube is preferable to NGT?", opts: ["PEG (Percutaneous Endoscopic Gastrostomy)", "Large-bore Ryle's tube", "Peripheral cannula", "Central venous line"], ans: 0, exp: "يُفضل PEG لتقليل المضاعفات الرضحية لأنبوب الأنف." },
+      { id: 59, fileId: 6, q: "Peripheral parenteral nutrition (up to 2 weeks) is limited mainly by:", opts: ["Pneumothorax", "Thrombophlebitis", "Air embolism", "Cardiac tamponade"], ans: 1, exp: "التغذية الوريدية المحيطية يحدها التهاب الوريد الخثاري (Thrombophlebitis)." },
+      { id: 60, fileId: 6, q: "After central venous catheter insertion for TPN, CXR confirms no pneumothorax and tip position in:", opts: ["Right atrium", "Distal superior vena cava (SVC)", "Inferior vena cava", "Aortic arch"], ans: 1, exp: "يجب أن يقع طرف القسطرة المركزية في الوريد الأجوف العلوي البعيد (Distal SVC)." },
+
+      // FILE 7 (10)
+      { id: 61, fileId: 7, q: "Which of the following is an example of a FALSE cyst?", opts: ["Epidermoid cyst", "Branchial cyst", "Pseudocyst of the pancreas", "Dermoid cyst"], ans: 2, exp: "الكيس البنكرياسي الكاذب في الـ lesser sac غير مبطن بظهارة لذا هو كيس كاذب." },
+      { id: 62, fileId: 7, q: "A thyroglossal cyst is classified as a:", opts: ["Tubuloembryonic congenital cyst", "Retention cyst", "Exudation cyst", "Parasitic cyst"], ans: 0, exp: "ينشأ من بقايا القناة الدرقية اللسانية (Tubuloembryonic congenital cyst)." },
+      { id: 63, fileId: 7, q: "Brilliantly clear transillumination is characteristic of cysts containing:", opts: ["Pus", "Altered blood", "Serous fluid", "Mucoid debris"], ans: 2, exp: "الشفوفية الواضحة للضوء تميز الأكياس المحتوية على سائل مصلي (Serous fluid)." },
+      { id: 64, fileId: 7, q: "Which ulcer edge is characteristic of a Tuberculous ulcer?", opts: ["Sloping", "Punched out", "Undermined", "Rolled", "Everted"], ans: 2, exp: "Undermined edge (وحبيبات جيلي التفاح) تميز قرحة السل (TB)." },
+      { id: 65, fileId: 7, q: "A raised, rolled edge is typical of which ulcer?", opts: ["Basal cell carcinoma (Rodent ulcer)", "Squamous cell carcinoma", "Healing venous ulcer", "Syphilitic gumma"], ans: 0, exp: "الحافة الملفوفة (Rolled) لـ BCC، والمقلوبة (Everted) لـ SCC." },
+      { id: 66, fileId: 7, q: "An ulcer with a square shape is suggestive of:", opts: ["Dermatitis artefacta", "Rodent ulcer", "Tuberculosis", "Diabetes"], ans: 0, exp: "الشكل المربع يوحي بقرحة مفتعلة (Dermatitis artefacta)." },
+      { id: 67, fileId: 7, q: "Blue-green coloration of ulcer discharge indicates infection with:", opts: ["Staphylococcus aureus", "Pseudomonas pyocyaneus", "E. coli", "Clostridium"], ans: 1, exp: "اللون الأزرق المخضر ناتج عن بكتيريا Pseudomonas pyocyaneus." },
+      { id: 68, fileId: 7, q: "Regional lymph nodes in Rodent ulcer (BCC) are:", opts: ["Always hard and fixed", "Not enlarged", "Fluctuant and tender", "Calcified"], ans: 1, exp: "تتضخم العقد اللمفاوية في SCC، ولا تتضخم في Rodent ulcer (BCC)." },
+      { id: 69, fileId: 7, q: "A fistula is defined as:", opts: ["A blind-ending tract", "An abnormal communication between two epithelial surfaces", "A fluid-filled sac", "A break in epithelium"], ans: 1, exp: "الناسور اتصال غير طبيعي بين سطحين ظهاريين؛ أما الجيب (Sinus) فقناة عمياء." },
+      { id: 70, fileId: 7, q: "Which of the following is an ACQUIRED sinus?", opts: ["Preauricular sinus", "Urachal sinus", "Hidradenitis suppurativa", "Coccygeal sinus"], ans: 2, exp: "التهاب الغدد العرقية القيحي (Hidradenitis suppurativa) وPilonidal وSuture جيوب مكتسبة." },
+
+      // FILE 8 (10)
+      { id: 71, fileId: 8, q: "What percentage of surgical patients with GIT disease suffer from malnutrition?", opts: ["10%", "30%", "60%", "80%"], ans: 1, exp: "30% من مرضى جراحة الجهاز الهضمي، وتصل إلى 60% مع الإقامة الطويلة." },
+      { id: 72, fileId: 8, q: "During starvation, resting energy expenditure drops from 25–30 kcal/kg/day to:", opts: ["5–10 kcal/kg/day", "15–20 kcal/kg/day", "35–40 kcal/kg/day", "45 kcal/kg/day"], ans: 1, exp: "ينخفض صرف الطاقة للراحة في المجاعة إلى 15–20 kcal/kg/day." },
+      { id: 73, fileId: 8, q: "A serum albumin level below what threshold indicates poor prognosis?", opts: ["< 50 g/L", "< 40 g/L", "< 30 g/L", "< 10 g/L"], ans: 2, exp: "الألبومين < 30 g/L مؤشر سوء إنذار (لكنه ليس مقياساً مباشراً للتغذية)." },
+      { id: 74, fileId: 8, q: "A BMI below what value is associated with significant hospital mortality?", opts: ["25", "20", "18.5", "15"], ans: 3, exp: "BMI < 18.5 قصور غذائي، و BMI < 15 يرتبط بوفيات مستشفى عالية." },
+      { id: 75, fileId: 8, q: "What is the sodium (Na+) concentration in Hartmann's solution?", opts: ["30 mmol/L", "131 mmol/L", "145 mmol/L", "154 mmol/L"], ans: 1, exp: "محلول هارتمان: Na+ 131, K+ 5, Ca+2 2, Cl- 111, Lactate 29." },
+      { id: 76, fileId: 8, q: "Most intestinal fluid losses are adequately replaced with:", opts: ["Dextrose 5% alone", "Normal saline with supplemental potassium", "Water alone", "Gelofusine"], ans: 1, exp: "تُعوّض معظم فواقد الأمعاء بـ Normal saline + البوتاسيوم." },
+      { id: 77, fileId: 8, q: "What is the most common cause of complications in enteral and parenteral nutrition?", opts: ["Underfeeding", "Overfeeding", "Vitamin C excess", "Low sodium"], ans: 1, exp: "فرط التغذية (Overfeeding) هو السبب الأكثر شيوعاً للمضاعفات." },
+      { id: 78, fileId: 8, q: "Which parameter is monitored WEEKLY (not daily) in feeding regimes?", opts: ["Body weight", "Blood glucose", "Triglycerides", "Temperature"], ans: 2, exp: "Triglycerides وCa/Mg/Zn/PO4 والألبومين تُراقب أسبوعياً." },
+      { id: 79, fileId: 8, q: "Which two fatty acids are essential because they cannot be synthesised in vivo?", opts: ["Linoleic and linolenic acid", "Palmitic and stearic acid", "Oleic and butyric acid", "Acetic and lactic acid"], ans: 0, exp: "الأحماض الدهنية الأساسية هي Linoleic و Linolenic (1 لتر/أسبوع مستحلب صويا يمنع نقصه)." },
+      { id: 80, fileId: 8, q: "Postoperatively, the daily requirement of Vitamin C increases to:", opts: ["10–20 mg/day", "60–80 mg/day", "200–300 mg/day", "500 mg/day"], ans: 1, exp: "تزيد حاجة فيتامين C بعد الجراحة إلى 60–80 mg/day." },
+
+      // FILE 9 (10)
+      { id: 81, fileId: 9, q: "In the cABCDE primary survey, what must be controlled even BEFORE the airway?", opts: ["Cervical spine", "Massive external haemorrhage", "Tension pneumothorax", "Pupil reaction"], ans: 1, exp: "حرف c الصغير يعني السيطرة على النزف الخارجي الهائل قبل مجرى الهواء." },
+      { id: 82, fileId: 9, q: "When applying a tourniquet for uncontrolled limb bleeding, you MUST record:", opts: ["Time the tourniquet is applied", "Blood group", "Body weight", "GCS score"], ans: 0, exp: "يجب تسجيل وقت وضع العاصبة لأن الطرف يصبح ناقص التروية ويحتاج جراحة عاجلة." },
+      { id: 83, fileId: 9, q: "Which three life-threatening chest pathologies must be treated immediately in 'B'?", opts: ["Tension pneumothorax, haemothorax, flail segment", "Pneumonia, asthma, bronchitis", "Rib fracture, effusion, atelectasis", "COPD, PE, emphysema"], ans: 0, exp: "الإصابات الصدرية القاتلة الفورية: Tension pneumothorax, Haemothorax, Flail segment." },
+      { id: 84, fileId: 9, q: "A pelvic binder in a haemodynamically unstable blunt trauma patient is NOT removed until:", opts: ["A pelvic fracture is excluded", "2 hours pass", "Urine output normalises", "Skin is warm"], ans: 0, exp: "يبقى حزام الحوض حتى يتم نفي وجود كسر بالحوض." },
+      { id: 85, fileId: 9, q: "What is the target blood product ratio in the Massive Transfusion Protocol?", opts: ["1 PRBC : 1 FFP : 1 Platelets", "2 PRBC : 1 FFP : 1 Platelets", "4 PRBC : 1 FFP : 1 Platelets", "1 PRBC : 2 FFP : 2 Platelets"], ans: 0, exp: "نسبة بروتوكول النقل الهائل هي 1:1:1 مع تدفئة الدم ومشتقاته." },
+      { id: 86, fileId: 9, q: "Tranexamic acid (Cyklokapron) must be administered within how many hours of injury?", opts: ["1 hour", "3 hours", "6 hours", "12 hours"], ans: 1, exp: "يُعطى خلال 3 ساعات من الإصابة (1 غم خلال 10 دقائق ثم 1 غم خلال 8 ساعات)." },
+      { id: 87, fileId: 9, q: "What is the gold standard imaging investigation in polytrauma patients with deranged physiology?", opts: ["Plain chest/pelvis X-ray", "Whole body CT (WBCT) with IV contrast", "MRI", "DPL"], ans: 1, exp: "WBCT بالصبغة الوريدية هو المعيار الذهبي في مرضى الرضوح المتعددة." },
+      { id: 88, fileId: 9, q: "FAST ultrasound scan examines all of the following views EXCEPT:", opts: ["Subxyphoid", "Right upper quadrant", "Left upper quadrant", "Retroperitoneal / Umbilical"], ans: 3, exp: "مناطق الـ FAST الأربع: Subxyphoid, RUQ, LUQ, Suprapubic." },
+      { id: 89, fileId: 9, q: "The 'Triad of Death' in severely traumatised patients consists of:", opts: ["Acidosis, coagulopathy, and hypothermia", "Hypoxia, hypotension, and bradycardia", "Pain, bleeding, and infection", "Fever, leukocytosis, and oedema"], ans: 0, exp: "ثلاثي الموت: الحماض (Acidosis)، الاعتلال الخثري (Coagulopathy)، وانخفاض الحرارة (Hypothermia)." },
+      { id: 90, fileId: 9, q: "A venous lactate level below what value indicates adequate resuscitation for Early Total Care?", opts: ["< 2 mmol/L", "< 5 mmol/L", "< 8 mmol/L", "> 3 mmol/L"], ans: 0, exp: "لاكتات < 2 mmol/L يدل على إنعاش جيد ومناسب للإصلاح المبكر، بينما > 3 mmol/L يعني نقص الإنعاش." },
+      {"id": 91, "fileId": 1, "q": "Intramedullary bone fixation with wooden splints was reported in:", "opts": ["Early Spanish texts", "Ancient Greek texts", "Roman military manuals", "Egyptian papyri"], "ans": 0, "exp": "ورد تثبيت العظام بجبائر خشبية في النصوص الإسبانية المبكرة (Early Spanish texts)."},
+      {"id": 92, "fileId": 1, "q": "Which of the following is a type of surgery classified according to PURPOSE?", "opts": ["Palliative", "Emergency", "Minor", "Neurosurgery"], "ans": 0, "exp": "التصنيف حسب الغرض: Diagnostic, Exploratory, Curative, Palliative, Transplant."},
+      {"id": 93, "fileId": 1, "q": "Which of the following is a type of surgery classified according to Degree of RISK?", "opts": ["Super-major", "Urgent", "Curative", "Paediatric"], "ans": 0, "exp": "التصنيف حسب الخطورة: Minor, Medium, Major, Super-major."},
+      {"id": 94, "fileId": 1, "q": "Before preparing the operating field, hair present at the surgical site should be:", "opts": ["Clipped off", "Shaved with a razor blade", "Left long", "Removed with hot wax"], "ans": 0, "exp": "يُقص الشعر (Clipped off) قبل التطهير بمحلول Povidone-iodine."},
+      {"id": 95, "fileId": 1, "q": "Which antiseptic is specifically mentioned for cleaning and preparing the operating field?", "opts": ["Povidone-iodine", "Normal saline alone", "5% dextrose", "Alcohol with opium"], "ans": 0, "exp": "يُطهر موقع العملية بمطهر مثل Povidone-iodine ثم يُغطى بستائر معقمة."},
+      {"id": 96, "fileId": 1, "q": "With local and spinal anaesthesia, the patient:", "opts": ["Remains conscious or minimally sedated", "Is always deeply unconscious", "Requires mechanical ventilation", "Has no pain control at the site"], "ans": 0, "exp": "التخدير الموضعي والنصفي يخدر الموقع مع بقاء المريض واعياً أو مهدأً بشكل بسيط."},
+      {"id": 97, "fileId": 1, "q": "Which surgical instrument is used to expose the surgical site and keep the incision open?", "opts": ["Retractors", "Ligator", "Cystoscope", "Tourniquet"], "ans": 0, "exp": "تُستخدم المباعدات (Retractors) لكشف الموقع وإبقاء الشق مفتوحاً."},
+      {"id": 98, "fileId": 1, "q": "What does the endoscopic procedure OGD examine?", "opts": ["Oesophagus, stomach, and duodenum", "Bladder and urethra", "Large intestine", "Knee joint"], "ans": 0, "exp": "OGD = Oesophageo-gastro-duodenoscope (المريء والمعدة والاثني عشر)."},
+      {"id": 99, "fileId": 1, "q": "A cystoscope is used to look inside the:", "opts": ["Bladder and urethra", "Abdomen and pelvis", "Trachea and bronchi", "Stomach and duodenum"], "ans": 0, "exp": "تنظير المثانة (Cystoscope) يفحص داخل المثانة والإحليل."},
+      {"id": 100, "fileId": 1, "q": "Surgical masks are worn by the surgical team primarily to:", "opts": ["Avoid droplet germs from mouth/nose contaminating the operative site", "Keep the surgeon's face warm", "Replace hand scrubbing", "Filter anaesthetic gases"], "ans": 0, "exp": "تُرتدى الكمامات لمنع تلوث موقع العملية برذاذ الفم والأنف."},
+      {"id": 101, "fileId": 2, "q": "During the inflammatory phase, platelets adhere to damaged endothelium and release:", "opts": ["ADP (adenosine diphosphate)", "Type I collagen", "Hydroxyapatite", "Vitamin C"], "ans": 0, "exp": "تفرز الصفائح ADP لتكوين تجمعات الصفائح الدموية التي تسد الجرح."},
+      {"id": 102, "fileId": 2, "q": "Which cells remove devitalised tissue and microorganisms during the inflammatory phase?", "opts": ["Macrophages", "Osteoblasts", "Fibroblasts", "Myofibroblasts"], "ans": 0, "exp": "البلاعم (Macrophages) تزيل الأنسجة الميتة والبكتيريا في المرحلة الالتهابية."},
+      {"id": 103, "fileId": 2, "q": "The early wound tissue formed during the proliferative phase is called:", "opts": ["Granulation tissue", "Callus", "Keloid", "Neuroma"], "ans": 0, "exp": "النسيج المبكر في المرحلة التكاثرية هو النسيج الحبيبي (Granulation tissue)."},
+      {"id": 104, "fileId": 2, "q": "Which type of collagen is deposited randomly in the proliferative phase?", "opts": ["Type III collagen", "Type I collagen", "Type II collagen", "Type IV collagen"], "ans": 0, "exp": "يترسب كولاجين Type III عشوائياً في المرحلة التكاثرية ثم يستبدله Type I."},
+      {"id": 105, "fileId": 2, "q": "In bone healing, callus is immature bone consisting of osteoid mineralised by:", "opts": ["Hydroxyapatite", "Fibrinogen", "Serotonin", "Collagenase"], "ans": 0, "exp": "الدشبذ (Callus) يتكون من osteoid متمعدن بـ hydroxyapatite وتضعه الـ osteoblasts."},
+      {"id": 106, "fileId": 2, "q": "Overgrowth of regenerating nerve fibres with poor approximation may lead to:", "opts": ["Neuroma formation", "Callus formation", "Hypertrophic scar", "Calcification"], "ans": 0, "exp": "سوء تقريب نهايتي العصب مع فرط النمو يسبب ورماً عصبياً (Neuroma)."},
+      {"id": 107, "fileId": 2, "q": "Intrinsic nutrition of a severed tendon comes from:", "opts": ["Vincular blood flow & synovial diffusion", "Fibrous adhesions with tendon sheath", "Periosteal proliferation", "Granulation tissue only"], "ans": 0, "exp": "التغذية الداخلية (Intrinsic) تأتي من الأوعية (vincular) والانتشار الزليلي (synovial)."},
+      {"id": 108, "fileId": 2, "q": "Repair of severed nerves under magnification uses which suture?", "opts": ["8/0 or 10/0 monofilament nylon", "1/0 silk", "2/0 chromic catgut", "Stainless steel wire"], "ans": 0, "exp": "تُخاط الأعصاب تحت المجهر بخيط 8/0 أو 10/0 نايلون أحادي الخيط."},
+      {"id": 109, "fileId": 2, "q": "Human bite injuries most commonly affect the:", "opts": ["Ear, tip of nose, and lower lip", "Scalp and sole", "Forearm and thigh", "Back and abdomen"], "ans": 0, "exp": "عضات الإنسان تصيب غالباً الأذن وطرف الأنف والشفة السفلى وتحتاج وقاية هوائية ولاهوائية."},
+      {"id": 110, "fileId": 2, "q": "Closed degloving injury (e.g., motor vehicle rollover over a limb) requires:", "opts": ["Examination under anaesthetic & radical excision of nonbleeding skin", "Immediate tight primary suturing", "Observation only without anaesthesia", "Oral antibiotics alone"], "ans": 0, "exp": "السلخ الجلدي المغلق يمتد أعمق من المتوقع ويتطلب فحصاً تحت التخدير واستئصال الجلد غير النازف."},
+      {"id": 111, "fileId": 3, "q": "During injury, protein metabolism is reprioritised from peripheral tissues toward central tissues via:", "opts": ["Alanine and Glutamine", "Glucose and Lactate", "Albumin and CRP", "Ketones and Glycerol"], "ans": 0, "exp": "ينقل الألانين (Ala) والغلوتامين (Gln) الأحماض الأمينية من المحيط إلى الكبد والمناعة والجروح."},
+      {"id": 112, "fileId": 3, "q": "Together, which two organs/tissues account for >50% of daily body protein turnover?", "opts": ["Liver and skeletal muscle", "Brain and heart", "Kidneys and lungs", "Skin and adipose tissue"], "ans": 0, "exp": "الكبد والعضلات الهيكلية يشكلان معاً أكثر من 50% من تجدد البروتين اليومي."},
+      {"id": 113, "fileId": 3, "q": "Albumin, the major export protein produced by the liver, is renewed at approximately:", "opts": ["10% per day", "1% per day", "50% per day", "80% per day"], "ans": 0, "exp": "يتجدد الألبومين بمعدل نحو 10% يومياً."},
+      {"id": 114, "fileId": 3, "q": "The mainstay of management of postoperative insulin resistance is:", "opts": ["Intravenous insulin infusion", "Oral metformin", "High-dose steroids", "Fluid restriction"], "ans": 0, "exp": "العلاج الأساسي لمقاومة الإنسولين بعد الجراحة هو تسريب الإنسولين الوريدي."},
+      {"id": 115, "fileId": 3, "q": "In an average 70 kg male, intracellular water (ICW) volume is approximately:", "opts": ["28 litres", "14 litres", "42 litres", "13 litres"], "ans": 0, "exp": "الماء الكلي 42 كغم: 28 لتر داخل خلوي (ICW) و 14 لتر خارج خلوي (ECW)."},
+      {"id": 116, "fileId": 3, "q": "A normal human ingests 70–100 g protein/day and excretes approximately how much nitrogen in urine?", "opts": ["14 g N/day", "36 g N/day", "2 g N/day", "50 g N/day"], "ans": 0, "exp": "يُطرح نحو 14 غم نيتروجين يومياً على شكل أمونيا ويوريا."},
+      {"id": 117, "fileId": 3, "q": "Volume receptors that detect simple haemorrhage are located in the wall of the:", "opts": ["Left atrium", "Right ventricle", "Descending aorta", "Renal pelvis"], "ans": 0, "exp": "مستقبلات الحجم في جدار الأذين الأيسر ومستقبلات الضغط في السباتي وقوس الأبهر."},
+      {"id": 118, "fileId": 3, "q": "Salt and water retention causing visceral oedema (e.g. in the stomach) leads to:", "opts": ["Reduced gastric emptying & delayed food intake", "Accelerated wound healing", "Hyperventilation", "Decreased hospital stay"], "ans": 0, "exp": "وذمة الأحشاء تبطئ تفريغ المعدة وتؤخر استئناف الطعام وتطيل البقاء بالمستشفى."},
+      {"id": 119, "fileId": 3, "q": "Increased capillary leak causing tissue oedema is mediated by all EXCEPT:", "opts": ["Insulin", "Cytokines", "Bradykinin", "Nitric oxide"], "ans": 0, "exp": "تسرب الشعيرات يتوسطه السيتوكينات والبروستانويدات والبراديكينين وأكسيد النيتريك."},
+      {"id": 120, "fileId": 3, "q": "In prolonged starvation, the liver converts free fatty acids into what brain fuel to spare lean tissue?", "opts": ["Ketone bodies", "Glycogen", "Alanine", "Urea"], "ans": 0, "exp": "تحوّل الكبد الأحماض الدهنية إلى أجسام كيتونية (Ketone bodies) تحافظ على النسيج العضلي."},
+      {"id": 121, "fileId": 4, "q": "Transverse abdominal incisions compared to vertical incisions are associated with:", "opts": ["Fewer respiratory complications & better cosmetic outcome", "More wound dehiscence", "Higher blood loss always", "More nerve injury in midline"], "ans": 0, "exp": "الشقوق المستعرضة تقلل المضاعفات التنفسية وتعطي نتيجة تجميلية أفضل."},
+      {"id": 122, "fileId": 4, "q": "A disadvantage of the paramedian incision is that it is difficult to extend superiorly due to the:", "opts": ["Costal margin", "Umbilicus", "Inguinal ligament", "Pubic symphysis"], "ans": 0, "exp": "يحد الحافة الضلعية (Costal margin) من تمديد الشق جانب الناصف للأعلى."},
+      {"id": 123, "fileId": 4, "q": "A left Kocher's subcostal incision provides good surgical access to the:", "opts": ["Spleen", "Gallbladder", "Appendix", "Urinary bladder"], "ans": 0, "exp": "كوخر الأيسر يكشف الطحال، والأيمن يكشف المرارة والقنوات الصفراوية."},
+      {"id": 124, "fileId": 4, "q": "McBurney's point is located at:", "opts": ["2/3 of the way from umbilicus to ASIS", "1/3 of the way from umbilicus to ASIS", "Midpoint of inguinal ligament", "2 cm below xiphoid"], "ans": 0, "exp": "نقطة ماكبيرني تقع على بعد ثلثي المسافة من السرة إلى ASIS."},
+      {"id": 125, "fileId": 4, "q": "Which incision converts the pleural and peritoneal cavities into one common cavity?", "opts": ["Thoracoabdominal (abdominothoracic) incision", "Pfannenstiel incision", "McBurney incision", "Lower midline incision"], "ans": 0, "exp": "الشق الصدري البطني يفتح التجويفين الجنبي والصفاقي معاً لكشف واسع."},
+      {"id": 126, "fileId": 4, "q": "Suture material thickness in the Metric system is classified according to diameter in:", "opts": ["Tenths of a millimeter", "Centimeters", "Micrometers", "Inches"], "ans": 0, "exp": "يُقاس سمك الخيط في النظام المتري بأعشار المليمتر (tenths of a mm)."},
+      {"id": 127, "fileId": 4, "q": "Which absorbable suture retains ~50% tensile strength at 4 weeks and is absorbed by 180 days?", "opts": ["Polydioxanone (PDS)", "Plain catgut", "Chromic catgut", "Polyglycolic acid"], "ans": 0, "exp": "PDS يعطي أطول فترة دعم بين الخيوط الممتصة (180 يوماً للامتصاص الكامل)."},
+      {"id": 128, "fileId": 4, "q": "The three main parts of a surgical needle are:", "opts": ["Shank, Body, and Point", "Eye, Shaft, and Tip", "Head, Neck, and Tail", "Curve, Blade, and Thread"], "ans": 0, "exp": "أجزاء الإبرة الجراحية الثلاثة: الساق (Shank)، الجسم (Body)، والرأس (Point)."},
+      {"id": 129, "fileId": 4, "q": "Cutting needles are used for suturing tough or dense tissues such as:", "opts": ["Skin and fascia", "Intestinal mucosa", "Coronary arteries", "Ocular lens"], "ans": 0, "exp": "الإبر القاطعة المثلثة للجلد واللفافة، والدائرية للأمعاء والأوعية."},
+      {"id": 130, "fileId": 4, "q": "Which needle curvature is specifically used in the vagina and oral cavity respectively?", "opts": ["J-shaped (vagina) and Compound curvature (oral cavity)", "Quarter circle and Straight", "Half circle and 5/8 circle", "Straight and Quarter circle"], "ans": 0, "exp": "حرف J للمهبل، ومركبة الانحناء للفم، وربع دائرة للعين، ونصف دائرة للـ GIT."},
+      {"id": 131, "fileId": 5, "q": "In elective surgery, homeostasis is best preserved by:", "opts": ["Minimal access surgery & 'stress-free' perioperative care", "Prolonged preoperative starvation", "Routine hypothermia", "Avoiding analgesia"], "ans": 0, "exp": "تُحفظ التوازنات في الجراحة المبرمجة عبر المناظير والرعاية الخالية من التوتر."},
+      {"id": 132, "fileId": 5, "q": "Intermediate elective surgery causes a transient, modest rise in all EXCEPT:", "opts": ["Serum albumin", "Temperature", "Heart rate", "WBC count"], "ans": 0, "exp": "ترتفع قليلاً الحرارة والنبض والتنفس وصرف الطاقة وWBC، ولا يرتفع الألبومين."},
+      {"id": 133, "fileId": 5, "q": "CARS (Compensatory Anti-inflammatory Response Syndrome) is characterised by:", "opts": ["Suppressed immunity & diminished resistance to infection", "Hyperactive innate immunity", "Increased wound tensile strength", "Elevated thyroid hormones"], "ans": 0, "exp": "CARS يثبط المناعة ويقلل مقاومة الجسم للعدوى."},
+      {"id": 134, "fileId": 5, "q": "Which hormone increases following hypothalamic activation of the sympathetic nervous system?", "opts": ["Adrenaline and glucagon", "Insulin and T3", "Testosterone and oestrogen", "Calcitonin"], "ans": 0, "exp": "تفعيل الودي يطلق الأدرينالين من الكظرية ويحفز إفراز الغلوكاغون."},
+      {"id": 135, "fileId": 5, "q": "The acute neuroendocrine phase (short-term survival) is characterised by:", "opts": ["Actively secreting pituitary & elevated counter-regulatory hormones", "Hypothalamic suppression", "Low cortisol and low glucagon", "Absence of sympathetic tone"], "ans": 0, "exp": "الطور الحاد يتميز بنشاط النخامية وارتفاع الكورتيزول والغلوكاغون والأدرينالين."},
+      {"id": 136, "fileId": 5, "q": "Which two immune systems interact to cogenerate the metabolic response to injury?", "opts": ["Innate (macrophages) and Adaptive (T & B cells)", "Somatic and autonomic only", "Biliary and urinary", "Endocrine and exocrine pancreas"], "ans": 0, "exp": "يتفاعل الجهاز المناعي الفطري (البلاعم) مع التكيفي (خلايا T و B)."},
+      {"id": 137, "fileId": 5, "q": "The magnitude of the neuroendocrine response in the Ebb phase depends on blood loss and:", "opts": ["Stimulation of somatic afferent nerves at the injury site", "Patient's gender", "Blood group", "Time of day"], "ans": 0, "exp": "يعتمد حجم الاستجابة على كمية فقدان الدم وتنبيه الأعصاب الحسية في موقع الإصابة."},
+      {"id": 138, "fileId": 5, "q": "The Ebb phase may be attenuated by proper resuscitation, but:", "opts": ["Not completely abolished", "Completely abolished immediately", "Turned into chronic phase directly", "Prevented by oral fluids"], "ans": 0, "exp": "الإنعاش الجيد يخفف مرحلة الجزر لكنه لا يلغيها تماماً."},
+      {"id": 139, "fileId": 5, "q": "All of the following characterise the Flow phase EXCEPT:", "opts": ["Hypothermia and decreased BMR", "Tissue oedema from capillary leakage", "Increased cardiac output", "Leukocytosis and increased gluconeogenesis"], "ans": 0, "exp": "انخفاض الحرارة وBMR من خصائص Ebb phase وليس Flow phase."},
+      {"id": 140, "fileId": 5, "q": "Development of postoperative complications aggravates stress responses, creating a:", "opts": ["Vicious catabolic cycle", "Positive anabolic shift", "Spontaneous resolution", "Primary union"], "ans": 0, "exp": "المضاعفات تخلق حلقة هدم مفرغة (Vicious catabolic cycle)."},
+      {"id": 141, "fileId": 6, "q": "Motility in the ileum compared to the jejunum is:", "opts": ["Three times slower", "Three times faster", "Identical", "Absent"], "ans": 0, "exp": "حركة اللفائفي أبطأ 3 مرات من الصائم لإتاحة وقت أطول للامتصاص."},
+      {"id": 142, "fileId": 6, "q": "How much endogenous secretions does the adult small bowel receive per day?", "opts": ["5–6 L", "1 L", "15 L", "500 mL"], "ans": 0, "exp": "تستقبل الأمعاء 5–6 لتر إفرازات داخلية + 2–3 لتر سوائل خارجية يومياً."},
+      {"id": 143, "fileId": 6, "q": "Short-chain fatty acids produced in the colon have two key functions:", "opts": ["Enhance water/salt absorption & are trophic to colonocytes", "Bind bile salts & cause steatorrhoea", "Inhibit Vitamin B12 absorption", "Cause peptic ulceration"], "ans": 0, "exp": "SCFAs تعزز امتصاص الماء والملح وتغذي خلايا القولون."},
+      {"id": 144, "fileId": 6, "q": "Resection of >100 cm of ileum requires dietary fat restriction and:", "opts": ["Regular parenteral Vitamin B12", "Oral iron only", "Total colectomy", "Stopping all fluids"], "ans": 0, "exp": "استئصال >100 سم من اللفائفي يتطلب حقن فيتامين B12 بانتظام."},
+      {"id": 145, "fileId": 6, "q": "A standard 200 mL carton of commercial sip feed typically provides:", "opts": ["200 kcal and 2 g of nitrogen", "50 kcal and 0.5 g nitrogen", "600 kcal and 10 g nitrogen", "1000 kcal and 20 g nitrogen"], "ans": 0, "exp": "عبوة الـ 200 مل تعطي عادة 200 سعرة حرارية و 2 غم نيتروجين."},
+      {"id": 146, "fileId": 6, "q": "Tube feeding is discontinued for 4–5 hours overnight in order to:", "opts": ["Allow gastric pH to return to normal", "Prevent hypokalaemia", "Allow TPN infusion", "Cause constipation"], "ans": 0, "exp": "التوقف 4–5 ساعات ليلاً يسمح لحموضة المعدة بالعودة للطبيعي."},
+      {"id": 147, "fileId": 6, "q": "Which of the following is a recognised complication of a PEG tube?", "opts": ["Necrotising fasciitis & persistent gastric fistula after removal", "Pneumothorax", "Air embolism", "Thoracic duct damage"], "ans": 0, "exp": "مضاعفات PEG: التهاب اللفافة الناخر، خراج الجدار، إنتان الموقع، وناسور معدي مستمر."},
+      {"id": 148, "fileId": 6, "q": "Post-pyloric (jejunal) feeding is associated with:", "opts": ["Reduction in aspiration & enhanced tolerance", "Higher risk of aspiration", "More gastric ulcers", "Increased thrombophlebitis"], "ans": 0, "exp": "التغذية الصائمية تقلل خطر الاستنشاق وتحسن التحمل."},
+      {"id": 149, "fileId": 6, "q": "Energy requirements during TPN are rarely in excess of:", "opts": ["2000 kcal/day (25–30 kcal/kg/day)", "500 kcal/day", "4500 kcal/day", "6000 kcal/day"], "ans": 0, "exp": "نادراً ما تتجاوز حاجة الطاقة في TPN الـ 2000 سعرة/يوم."},
+      {"id": 150, "fileId": 6, "q": "Excess amino acid infusion during TPN may cause:", "opts": ["Hyperchloraemic metabolic acidosis & uraemia", "Hepatic steatosis", "Lipoprotein X formation", "Hypoglycaemia"], "ans": 0, "exp": "زيادة الأحماض الأمينية تسبب حماضاً أيضياً فرط كلوريمي وارتفاع اليوريا."},
+      {"id": 151, "fileId": 7, "q": "A cyst is defined as a swelling consisting of fluid in a sac lined by:", "opts": ["Epithelium or endothelium", "Granulation tissue only", "Fibrous scar tissue", "Striated muscle"], "ans": 0, "exp": "الكيس الحقيقي مبطن بظهارة (Epithelium) أو بطانة (Endothelium)."},
+      {"id": 152, "fileId": 7, "q": "Cystic hygromas are classified as:", "opts": ["Distension lymphatic cysts", "Retention cysts", "Parasitic cysts", "False cysts"], "ans": 0, "exp": "Cystic hygroma هو كيس تمددي لمفاوي (Distension lymphatic cyst)."},
+      {"id": 153, "fileId": 7, "q": "Torsion of a cyst attached by a vascular pedicle (e.g. ovarian cyst) presents as:", "opts": ["Acute abdominal emergency", "Painless slow swelling", "Spontaneous resolution", "Varicose veins only"], "ans": 0, "exp": "التواء الكيس يقطع التروية الدموية ويسبب طوارئ بطنية حادة."},
+      {"id": 154, "fileId": 7, "q": "95% of rodent ulcers (Basal Cell Carcinoma) occur on the:", "opts": ["Upper part of the face", "Lower lip", "Sole of the foot", "Anterior abdominal wall"], "ans": 0, "exp": "95% من قرح القوارض (BCC) تظهر في الجزء العلوي من الوجه."},
+      {"id": 155, "fileId": 7, "q": "Squamous Cell Carcinoma (SCC) of the lip typically affects the:", "opts": ["Lower lip (whereas syphilitic chancre is on upper lip)", "Upper lip only", "Hard palate", "Gingiva"], "ans": 0, "exp": "السرطانة الحرشفية تصيب الشفة السفلى غالباً، وقرحة الزهري تصيب الشفة العليا."},
+      {"id": 156, "fileId": 7, "q": "An everted edge is characteristic of:", "opts": ["Squamous cell carcinoma (SCC)", "Basal cell carcinoma (BCC)", "Tuberculous ulcer", "Healing ulcer"], "ans": 0, "exp": "الحافة المقلوبة للخارج (Everted) تميز SCC، والملفوفة (Rolled) تميز BCC."},
+      {"id": 157, "fileId": 7, "q": "Which of the following causes a neuropathic (perforating) ulcer?", "opts": ["Diabetic neuritis, spina bifida, tabes dorsalis, leprosy", "Varicose veins", "Basal cell carcinoma", "Herpes simplex"], "ans": 0, "exp": "القرحة العصبية تنتج عن فقدان الإحساس (السكري، الجذام، السنسنة المشقوقة)."},
+      {"id": 158, "fileId": 7, "q": "Which is a basic requirement of an ideal ulcer dressing?", "opts": ["Non-adherent, maintains high humidity, impermeable to micro-organisms", "Dry and tightly adherent", "Impermeable to gases", "Allergenic"], "ans": 0, "exp": "الضماد المثالي يحافظ على الرطوبة، غير لاصق، يسمح بتبادل الغازات ويمنع الجراثيم."},
+      {"id": 159, "fileId": 7, "q": "A sinogram (fistulogram) helps differentiate a sinus from a fistula using:", "opts": ["Water-soluble contrast agent under image intensification", "Barium enema", "Plain X-ray without contrast", "MRI alone"], "ans": 0, "exp": "يُحقن تباين ذائب بالماء عبر قسطرة ناعمة تحت التنظير الشعاعي."},
+      {"id": 160, "fileId": 7, "q": "Which of the following is a cause of persistence of a sinus or fistula?", "opts": ["Foreign body / necrotic tissue, distal obstruction, or malignancy", "Adequate drainage", "High serum albumin", "Use of non-adherent dressing"], "ans": 0, "exp": "أسباب الاستمرار: جسم غريب/نسيج ميت، سوء تصريف، انسداد بعيد، تبطين ظهاري، تليف، TB، أو خباثة."},
+      {"id": 161, "fileId": 8, "q": "With prolonged hospital stay, malnutrition incidence in surgical patients can reach up to:", "opts": ["60%", "10%", "20%", "95%"], "ans": 0, "exp": "تصل نسبة سوء التغذية إلى 60% عند الإقامة الطويلة بالمستشفى."},
+      {"id": 162, "fileId": 8, "q": "Unintentional weight loss of more than what % in the preceding 6 months predicts poor outcome?", "opts": ["> 10%", "> 2%", "> 5%", "> 30%"], "ans": 0, "exp": "فقدان وزن غير مقصود > 10% خلال 6 أشهر مؤشر مهم لسوء النتيجة."},
+      {"id": 163, "fileId": 8, "q": "Major changes in fluid balance in critically ill patients make which indicators unreliable?", "opts": ["Body weight and BMI", "Serum lactate", "Blood glucose", "Temperature"], "ans": 0, "exp": "تغيرات السوائل والوذمة تجعل الوزن وBMI وقياسات ثنية الجلد غير موثوقة."},
+      {"id": 164, "fileId": 8, "q": "Which anthropometric techniques estimate body fat and muscle mass?", "opts": ["Skinfold thickness & mid-arm circumference", "Serum albumin & lymphocyte count", "Urine specific gravity", "CVP measurement"], "ans": 0, "exp": "سمك ثنية الجلد ومحيط منتصف الذراع يقدران الدهون والكتلة العضلية."},
+      {"id": 165, "fileId": 8, "q": "What is the sodium and chloride concentration in Normal Saline (0.9% NaCl)?", "opts": ["154 mmol/L each", "131 mmol/L each", "30 mmol/L each", "145 mmol/L each"], "ans": 0, "exp": "المحلول الملحي الطبيعي 0.9% يحتوي 154 مليمول/لتر صوديوم و154 كلوريد."},
+      {"id": 166, "fileId": 8, "q": "What is the lactate concentration in Hartmann's solution?", "opts": ["29 mmol/L", "5 mmol/L", "111 mmol/L", "131 mmol/L"], "ans": 0, "exp": "محلول هارتمان يحتوي 29 مليمول/لتر لاكتات."},
+      {"id": 167, "fileId": 8, "q": "Which feeding monitoring tests are performed FORTNIGHTLY (every 2 weeks)?", "opts": ["Serum Vitamin B12, folate, iron, lactate, trace elements", "Body weight and fluid balance", "Blood glucose and temperature", "Urea and electrolytes"], "ans": 0, "exp": "كل أسبوعين (Fortnightly): B12، الفولات، الحديد، اللاكتات، والعناصر النزرة."},
+      {"id": 168, "fileId": 8, "q": "What is the obligatory daily glucose requirement for the CNS and haematopoietic cells?", "opts": ["2 g/kg/day", "0.5 g/kg/day", "6 g/kg/day", "10 g/kg/day"], "ans": 0, "exp": "الاحتياج الإلزامي للغلوكوز هو 2 غم/كغم/يوم."},
+      {"id": 169, "fileId": 8, "q": "In hypermetabolic patients, daily nitrogen requirements increase to:", "opts": ["0.20–0.25 g/kg/day", "0.10–0.15 g/kg/day", "0.05 g/kg/day", "1.0 g/kg/day"], "ans": 0, "exp": "الطبيعي 0.10–0.15 ويرتفع في فرط الأيض إلى 0.20–0.25 غم/كغم/يوم."},
+      {"id": 170, "fileId": 8, "q": "Which trace elements/minerals decrease as part of the inflammatory response?", "opts": ["Magnesium, zinc, and iron", "Sodium and chloride only", "Calcium only", "Bicarbonate"], "ans": 0, "exp": "ينخفض المغنيسيوم والزنك والحديد كجزء من الاستجابة الالتهابية."},
+      {"id": 171, "fileId": 9, "q": "In ATLS 'A' (Airway), what is the correct stepwise progression for a compromised airway?", "opts": ["Suction → jaw thrust/chin lift → OPA/NPA → cuffed ETT", "Immediate tracheostomy first", "Chest drain before airway", "Oral fluids first"], "ans": 0, "exp": "التسلسل: شفط الإفرازات -> دفع الفك/رفع الذقن -> أنبوب فموي/أنفي -> أنبوب رغامي."},
+      {"id": 172, "fileId": 9, "q": "All trauma patients require intravenous access with at least:", "opts": ["Two large-bore IV cannulae", "One small 24G cannula", "Oral rehydration only", "Subcutaneous line"], "ans": 0, "exp": "جميع مرضى الرضوح يحتاجون قناتين وريديتين واسعتي القطر على الأقل."},
+      {"id": 173, "fileId": 9, "q": "Haemodynamic signs of a shocked patient include pale/cool/sweaty skin, low BP, and:", "opts": ["Pulse rate > 100 per minute", "Pulse rate < 50 per minute", "Warm flushed extremities", "Polyuria"], "ans": 0, "exp": "علامات الصدمة: جلد شاحب بارد متعرق، نبض > 100/دقيقة، وهبوط الضغط."},
+      {"id": 174, "fileId": 9, "q": "Excessive IV crystalloid or colloid in trauma should be avoided because it causes:", "opts": ["Haemodilution, coagulopathy, and ARDS", "Hypernatraemia only", "Hypertension", "Polycythaemia"], "ans": 0, "exp": "تسبب تمدد الدم، زيادة الاعتلال الخثري، وزيادة خطر ARDS."},
+      {"id": 175, "fileId": 9, "q": "Tranexamic acid is indicated in trauma patients suspected of significant haemorrhage with:", "opts": ["Systolic BP < 110 mmHg or PR > 110/min", "SBP > 140 mmHg and PR 70/min", "Isolated finger cut", "Normal vital signs"], "ans": 0, "exp": "يُعطى TXA إذا كان الضغط الانقباضي < 110 أو النبض > 110/دقيقة."},
+      {"id": 176, "fileId": 9, "q": "Which are the 5 sites of major haemorrhage in trauma?", "opts": ["Chest, Abdomen, Pelvis, Long Bones, External", "Brain, Eyes, Ears, Nose, Throat", "Kidneys, Bladder, Ureters, Spleen, Liver", "Hands, Feet, Spine, Ribs, Clavicle"], "ans": 0, "exp": "مواقع النزف الخمسة: الصدر، البطن، الحوض، العظام الطويلة، والنزف الخارجي."},
+      {"id": 177, "fileId": 9, "q": "During 'E' (Exposure), the patient is completely undressed but must be kept warm because hypothermia:", "opts": ["Further increases coagulopathy", "Decreases bleeding", "Prevents acidosis", "Improves platelet function"], "ans": 0, "exp": "انخفاض الحرارة يزيد الاعتلال الخثري (Coagulopathy) ويفاقم النزف."},
+      {"id": 178, "fileId": 9, "q": "On the GCS, 'Localises to pain' gives how many points in Best Motor Response (M)?", "opts": ["5", "4", "3", "6"], "ans": 0, "exp": "M6=أوامر، M5=يحدد الألم، M4=يسحب، M3=ثني، M2=بسط، M1=لا استجابة."},
+      {"id": 179, "fileId": 9, "q": "Which urine output indicates adequate resuscitation before definitive repair?", "opts": ["> 30 mL per hour", "> 5 mL per hour", "> 10 mL per hour", "Anuria"], "ans": 0, "exp": "إدرار البول > 30 مل/ساعة مع نبض < 100 ولاكتات طبيعي يعني استجابة جيدة للإنعاش."},
+      {"id": 180, "fileId": 9, "q": "A venous lactate level of > 3 mmol/L suggests the patient is:", "opts": ["Under-resuscitated (needs further resuscitation or DCS)", "Fully resuscitated for Early Total Care", "Normal", "Ready for discharge"], "ans": 0, "exp": "لاكتات > 3 mmol/L يعني نقص الإنعاش، أما < 2 mmol/L فمناسب للإصلاح الشامل المبكر."}
+    ];
+
+    // =========================================================================
+    // MATCHING QUESTIONS (6 Sets x 5 Pairs = 30 Items)
+    // =========================================================================
+    const MATCHING_SETS = [
+      {
+        id: "m1",
+        title: "المجموعة 1: مراحل الاستجابة الأيضية والالتئام (Batch 7 Matching + Lectures 2 & 5)",
+        fileRef: "ملف 2 و 3 و 5",
+        pairs: [
+          { id: "m1_1", left: "Increased protein breakdown, tachycardia, high temp & negative nitrogen", right: "Catabolic phase (Flow)", exp: "طور الهدم (3–10 أيام) يتميز بتحطم البروتين وارتفاع الحرارة والنبض وفقدان النيتروجين." },
+          { id: "m1_2", left: "Protein resynthesis in liver, stability, normal eating & ambulation", right: "Anabolic phase (Recovery)", exp: "طور البناء يستمر أسابيع ويشهد إعادة بناء البروتين والتعافي." },
+          { id: "m1_3", left: "First 24–48 hours: decreased BMR, hypothermia, lactic acidosis", right: "Ebb phase", exp: "مرحلة الجزر (24–48 ساعة) تحفظ الحجم والطاقة وتتميز بهبوط BMR." },
+          { id: "m1_4", left: "2–3 days post-injury: vasoconstriction, ADP, macrophages, fibrin", right: "Inflammatory phase (Wound)", exp: "المرحلة الالتهابية لالتئام الجروح تستمر 2–3 أيام." },
+          { id: "m1_5", left: "Peak at 12th week (80% strength), Type I:III collagen ratio 4:1", right: "Remodelling phase (Wound)", exp: "مرحلة إعادة التشكيل تصل ذروتها بالأسبوع 12 بنسبة 80%." }
+        ],
+        options: ["Catabolic phase (Flow)", "Anabolic phase (Recovery)", "Ebb phase", "Inflammatory phase (Wound)", "Remodelling phase (Wound)"]
+      },
+      {
+        id: "m2",
+        title: "المجموعة 2: حواف القرح وخصائصها (Ulcer Edges & Discharge — File 7)",
+        fileRef: "ملف 7 (صفاء٦)",
+        pairs: [
+          { id: "m2_1", left: "Sloping edge", right: "Healing ulcer", exp: "الحافة المائلة (Sloping) تدل على قرحة في طور الالتئام." },
+          { id: "m2_2", left: "Punched-out edge", right: "Syphilitic / Trophic ulcer", exp: "الحافة المثقوبة (Punched-out) تميز القرحة الزهرية والتغذوية." },
+          { id: "m2_3", left: "Undermined edge + apple-jelly granulations", right: "Tuberculous ulcer", exp: "الحافة المقوّضة تميز قرحة السل (TB)." },
+          { id: "m2_4", left: "Rolled edge (no regional LN enlargement)", right: "Basal Cell Carcinoma (BCC)", exp: "BCC له حافة ملفوفة ولا يضخم العقد اللمفاوية." },
+          { id: "m2_5", left: "Everted edge + Blue-green discharge (separate)", right: "SCC / Pseudomonas (respectively)", exp: "SCC له حافة مقلوبة للخارج؛ وPseudomonas تعطي إفرازاً أزرق مخضراً." }
+        ],
+        options: ["Healing ulcer", "Syphilitic / Trophic ulcer", "Tuberculous ulcer", "Basal Cell Carcinoma (BCC)", "SCC / Pseudomonas (respectively)"]
+      },
+      {
+        id: "m3",
+        title: "المجموعة 3: شقوق جدار البطن (Abdominal Incisions — File 4)",
+        fileRef: "ملف 4 (صفاء٧)",
+        pairs: [
+          { id: "m3_1", left: "Midline incision", right: "Almost bloodless, no muscle or nerve cut", exp: "الشق الناصف قليل النزف وسريع ولا يقطع عضلات أو أعصاباً." },
+          { id: "m3_2", left: "Paramedian incision", right: "2–5 cm lateral; risk of medial rectus atrophy", exp: "يضعف الإمداد الجانبي فيسبب ضمور العضلة الإنسية." },
+          { id: "m3_3", left: "Right Kocher's subcostal", right: "Gallbladder & biliary tract exposure", exp: "كوخر الأيمن للمرارة والقنوات الصفراوية (والأيسر للطحال)." },
+          { id: "m3_4", left: "McBurney's Gridiron", right: "Muscle-splitting incision for appendectomy", exp: "الشق المفضل لاستئصال الزائدة الدودية." },
+          { id: "m3_5", left: "Pfannenstiel incision", right: "Suprapubic pelvic organs & C-section", exp: "للمثانة والبروستات والعملية القيصرية." }
+        ],
+        options: ["Almost bloodless, no muscle or nerve cut", "2–5 cm lateral; risk of medial rectus atrophy", "Gallbladder & biliary tract exposure", "Muscle-splitting incision for appendectomy", "Suprapubic pelvic organs & C-section"]
+      },
+      {
+        id: "m4",
+        title: "المجموعة 4: الخيوط والإبر الجراحية (Sutures & Needles — File 4)",
+        fileRef: "ملف 4 (صفاء٧)",
+        pairs: [
+          { id: "m4_1", left: "Biliary or urinary tract suture", right: "Absorbable (minimise stone formation)", exp: "تُستخدم الخيوط الممتصة لمنع تكوّن الحصى." },
+          { id: "m4_2", left: "Vascular anastomosis suture", right: "Non-absorbable monofilament", exp: "لتجنب التصاق الصفائح وحدوث انصمام." },
+          { id: "m4_3", left: "Catgut degradation mechanism", right: "Proteolysis (unpredictable)", exp: "الخيوط الطبيعية تتحلل بالتحلل البروتيني." },
+          { id: "m4_4", left: "Half-circle round-bodied needle", right: "GIT & intestinal surgery", exp: "الإبر الدائرية نصف الدائرية تُستخدم في الجهاز الهضمي." },
+          { id: "m4_5", left: "Quarter-circle / J-shaped needles", right: "Eye / Vagina respectively", exp: "ربع دائرة للعين، وحرف J للمهبل." }
+        ],
+        options: ["Absorbable (minimise stone formation)", "Non-absorbable monofilament", "Proteolysis (unpredictable)", "GIT & intestinal surgery", "Eye / Vagina respectively"]
+      },
+      {
+        id: "m5",
+        title: "المجموعة 5: المصطلحات الجراحية والفغرات (Surgical Procedures & Stomas — File 1)",
+        fileRef: "ملف 1 (عبدالرزاق)",
+        pairs: [
+          { id: "m5_1", left: "Ligation", right: "Tying off blood vessels, ducts, or tubes", exp: "ربط الأوعية الدموية أو القنوات." },
+          { id: "m5_2", left: "Debridement", right: "Removal of dead tissue & foreign material", exp: "إزالة الأنسجة الميتة والأجسام الغريبة." },
+          { id: "m5_3", left: "Colostomy", right: "Stoma opening in the large intestine", exp: "فغرة في الأمعاء الغليظة." },
+          { id: "m5_4", left: "Nephrostomy", right: "Opening between kidney and skin", exp: "فتحة تصريف بين الكلية والجلد." },
+          { id: "m5_5", left: "Arthrodesis", right: "Joint fusion (uniting two bones)", exp: "دمج عظمين عند المفصل." }
+        ],
+        options: ["Tying off blood vessels, ducts, or tubes", "Removal of dead tissue & foreign material", "Stoma opening in the large intestine", "Opening between kidney and skin", "Joint fusion (uniting two bones)"]
+      },
+      {
+        id: "m6",
+        title: "المجموعة 6: الرضوح الشديدة والتغذية (Trauma & Nutrition — Files 6, 8, 9)",
+        fileRef: "ملفات 6 و 8 و 9",
+        pairs: [
+          { id: "m6_1", left: "Hartmann's solution Na+ / Lactate", right: "131 mmol/L Na+ and 29 mmol/L Lactate", exp: "تركيز هارتمان: Na 131، K 5، Ca 2، Cl 111، Lactate 29." },
+          { id: "m6_2", left: "Normal Saline (0.9% NaCl)", right: "154 mmol/L Na+ and 154 mmol/L Cl-", exp: "المحلول الملحي الطبيعي 154 مليمول/لتر." },
+          { id: "m6_3", left: "Massive Transfusion Protocol ratio", right: "1 PRBC : 1 FFP : 1 Platelets", exp: "النسبة المتوازنة 1:1:1 في النزف الهائل." },
+          { id: "m6_4", left: "Tranexamic Acid timing", right: "Within 3 hours of injury", exp: "يجب إعطاؤه خلال 3 ساعات من الإصابة." },
+          { id: "m6_5", left: "Short Bowel Syndrome threshold", right: "< 150 cm small bowel remaining", exp: "بقاء أقل من 150 سم من الأمعاء الدقيقة." }
+        ],
+        options: ["131 mmol/L Na+ and 29 mmol/L Lactate", "154 mmol/L Na+ and 154 mmol/L Cl-", "1 PRBC : 1 FFP : 1 Platelets", "Within 3 hours of injury", "< 150 cm small bowel remaining"]
+      }
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    let state = {
+      view: "mcqs",
+      fileFilter: "all",
+      mcqAns: {},      // { [id]: idx }
+      matchSel: {},    // { [pairId]: selectedString }
+      matchChecked: {} // { [setId]: true }
+    };
+
+    try {
+      const s = localStorage.getItem("alameed_quiz_only_v1");
+      if (s) {
+        const p = JSON.parse(s);
+        if (p.mcqAns) state.mcqAns = p.mcqAns;
+        if (p.matchSel) state.matchSel = p.matchSel;
+        if (p.matchChecked) state.matchChecked = p.matchChecked;
+      }
+    } catch (e) {}
+
+    function save() {
+      try {
+        localStorage.setItem("alameed_quiz_only_v1", JSON.stringify({
+          mcqAns: state.mcqAns,
+          matchSel: state.matchSel,
+          matchChecked: state.matchChecked
+        }));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // STATS & NAVIGATION
+    // =========================================================================
+    function getMistakesData() {
+      const wrongMcqs = MCQS.filter(m => state.mcqAns[m.id] !== undefined && state.mcqAns[m.id] !== m.ans);
+      const wrongMatch = [];
+      MATCHING_SETS.forEach(set => {
+        if (state.matchChecked[set.id]) {
+          set.pairs.forEach(p => {
+            if (state.matchSel[p.id] !== p.right) {
+              wrongMatch.push({ setTitle: set.title, fileRef: set.fileRef, pair: p, userVal: state.matchSel[p.id] || "لم يُختر" });
+            }
+          });
+        }
+      });
+      return { wrongMcqs, wrongMatch };
+    }
+
+    function updateStats() {
+      let answered = 0, correct = 0, wrong = 0;
+      MCQS.forEach(m => {
+        if (state.mcqAns[m.id] !== undefined) {
+          answered++;
+          if (state.mcqAns[m.id] === m.ans) correct++;
+          else wrong++;
+        }
+      });
+
+      let mCorrect = 0, mTotal = 0, mWrong = 0;
+      MATCHING_SETS.forEach(set => {
+        set.pairs.forEach(p => {
+          mTotal++;
+          if (state.matchChecked[set.id]) {
+            if (state.matchSel[p.id] === p.right) mCorrect++;
+            else mWrong++;
+          }
+        });
+      });
+
+      document.getElementById("stat-answered").textContent = `${answered} / ${MCQS.length}`;
+      document.getElementById("stat-correct").textContent = `${correct}`;
+      document.getElementById("stat-wrong").textContent = `${wrong}`;
+      document.getElementById("stat-matching").textContent = `${mCorrect} / ${mTotal}`;
+      document.getElementById("nav-err-count").textContent = `${wrong + mWrong}`;
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ["mcqs", "matching", "mistakes"].forEach(id => {
+        document.getElementById("view-" + id).classList.toggle("hidden", id !== v);
+      });
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const active = btn.dataset.view === v;
+        btn.className = active
+          ? "nav-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-cyan-400 text-slate-950 shadow transition flex items-center gap-1.5"
+          : "nav-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5";
+      });
+      if (v === "mcqs") renderMCQs();
+      if (v === "matching") renderMatching();
+      if (v === "mistakes") renderMistakes();
+      lucide.createIcons();
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById("btn-reset-all").addEventListener("click", () => {
+      state.mcqAns = {};
+      state.matchSel = {};
+      state.matchChecked = {};
+      save();
+      updateStats();
+      switchView(state.view);
+    });
+
+    // =========================================================================
+    // RENDER MCQs (10 per file)
+    // =========================================================================
+    function renderFilePills() {
+      const container = document.getElementById("file-filter-pills");
+      const allActive = state.fileFilter === "all";
+      let html = `
+        <button data-fid="all" class="fpill text-right p-2.5 rounded-xl border text-xs font-bold transition ${allActive ? "bg-sky-900 text-white border-sky-900" : "bg-slate-50 hover:bg-sky-50 text-slate-800 border-slate-200"}">
+          جميع الملفات (180 سؤال)
+        </button>
+      `;
+      html += FILES.map(f => {
+        const active = state.fileFilter === String(f.id);
+        const fMcqs = MCQS.filter(m => m.fileId === f.id);
+        const done = fMcqs.filter(m => state.mcqAns[m.id] !== undefined).length;
+        return `
+          <button data-fid="${f.id}" class="fpill text-right p-2.5 rounded-xl border text-xs transition flex items-center justify-between gap-2 ${active ? "bg-sky-900 text-white border-sky-900 shadow" : "bg-slate-50 hover:bg-sky-50 text-slate-800 border-slate-200"}">
+            <div class="min-w-0">
+              <div class="font-bold truncate">${f.id}. ${f.titleAr}</div>
+              <div class="opacity-75 truncate ltr text-right">${f.name}</div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-md font-bold ltr ${active ? "bg-cyan-400 text-slate-950" : "bg-white border border-slate-200 text-slate-600"}">${done}/20</span>
+          </button>
+        `;
+      }).join("");
+      container.innerHTML = html;
+
+      container.querySelectorAll(".fpill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.fileFilter = btn.dataset.fid;
+          renderFilePills();
+          renderMCQs();
+        });
+      });
+    }
+
+    function renderMCQs() {
+      updateStats();
+      renderFilePills();
+      const list = document.getElementById("mcq-container");
+      const items = MCQS.filter(m => state.fileFilter === "all" || m.fileId === Number(state.fileFilter));
+
+      list.innerHTML = items.map(m => {
+        const f = FILES.find(x => x.id === m.fileId);
+        const u = state.mcqAns[m.id];
+        const done = u !== undefined;
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-sky-900 text-white text-xs font-bold ltr">Q${m.id}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">ملف ${f.id}: ${f.titleAr}</span>
+              </div>
+            </div>
+
+            <p class="text-base font-bold text-slate-900 mb-3.5 ltr text-left">${m.q}</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 ltr text-left">
+              ${m.opts.map((opt, idx) => {
+                let cls = "bg-slate-50 hover:bg-sky-50 border-slate-200 text-slate-800";
+                if (done) {
+                  if (idx === m.ans) cls = "bg-emerald-50 border-emerald-500 text-emerald-900 font-bold ring-1 ring-emerald-500";
+                  else if (idx === u) cls = "bg-rose-50 border-rose-500 text-rose-900 font-semibold ring-1 ring-rose-500";
+                  else cls = "bg-slate-50 border-slate-200 text-slate-400 opacity-75";
+                }
+                return `
+                  <button data-qid="${m.id}" data-oidx="${idx}" ${done ? "disabled" : ""} class="mcq-option text-left p-3 rounded-xl border text-sm flex items-center gap-2.5 ${cls}">
+                    <span class="w-6 h-6 rounded-full bg-white border border-slate-300 flex items-center justify-center text-xs font-bold shrink-0">${["A","B","C","D"][idx]}</span>
+                    <span>${opt}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            ${done ? `
+              <div class="mt-3.5 p-3 rounded-xl text-sm ${u === m.ans ? "bg-emerald-50 border border-emerald-200 text-emerald-900" : "bg-rose-50 border border-rose-200 text-rose-900"}">
+                <span class="font-bold">${u === m.ans ? "إجابة صحيحة —" : "إجابة خاطئة —"}</span>
+                <span>${m.exp}</span>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll(".mcq-option").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.mcqAns[Number(btn.dataset.qid)] = Number(btn.dataset.oidx);
+          save();
+          renderMCQs();
+        });
+      });
+    }
+
+    // =========================================================================
+    // RENDER MATCHING
+    // =========================================================================
+    function renderMatching() {
+      updateStats();
+      const container = document.getElementById("matching-container");
+      container.innerHTML = MATCHING_SETS.map(set => {
+        const checked = !!state.matchChecked[set.id];
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="font-bold text-base text-sky-900">${set.title}</h3>
+                <span class="text-xs text-slate-500">${set.fileRef}</span>
+              </div>
+              <div class="flex gap-2">
+                <button data-mcheck="${set.id}" class="mcheck-btn px-4 py-1.5 rounded-xl bg-sky-900 hover:bg-sky-800 text-white text-xs font-bold transition">تحقق من الإجابات</button>
+                <button data-mreset="${set.id}" class="mreset-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">إعادة</button>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              ${set.pairs.map((p, idx) => {
+                const val = state.matchSel[p.id] || "";
+                const isOk = checked && val === p.right;
+                const isBad = checked && val !== p.right;
+                return `
+                  <div class="p-3 rounded-xl border ${isOk ? "bg-emerald-50 border-emerald-300" : isBad ? "bg-rose-50 border-rose-300" : "bg-slate-50 border-slate-200"}">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-center ltr text-left">
+                      <div class="text-sm font-bold text-slate-800">${idx + 1}. ${p.left}</div>
+                      <select data-pid="${p.id}" ${checked ? "disabled" : ""} class="msel w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                        <option value="">-- Choose match --</option>
+                        ${set.options.map(opt => `<option value="${opt}" ${val === opt ? "selected" : ""}>${opt}</option>`).join("")}
+                      </select>
+                    </div>
+                    ${checked ? `
+                      <div class="mt-2 text-xs ${isOk ? "text-emerald-800" : "text-rose-800"}">
+                        <strong>${isOk ? "صحيح!" : "الصحيح: " + p.right + " —"}</strong> ${p.exp}
+                      </div>
+                    ` : ""}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".msel").forEach(sel => {
+        sel.addEventListener("change", () => {
+          state.matchSel[sel.dataset.pid] = sel.value;
+          save();
+        });
+      });
+      container.querySelectorAll(".mcheck-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.matchChecked[btn.dataset.mcheck] = true;
+          save();
+          renderMatching();
+        });
+      });
+      container.querySelectorAll(".mreset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const sid = btn.dataset.mreset;
+          delete state.matchChecked[sid];
+          const set = MATCHING_SETS.find(s => s.id === sid);
+          if (set) set.pairs.forEach(p => delete state.matchSel[p.id]);
+          save();
+          renderMatching();
+        });
+      });
+    }
+
+    // =========================================================================
+    // RENDER MISTAKES SUMMARY (ملخص الأخطاء حسب إجابات الطالب)
+    // =========================================================================
+    function renderMistakes() {
+      updateStats();
+      const container = document.getElementById("mistakes-container");
+      const { wrongMcqs, wrongMatch } = getMistakesData();
+      const totalWrong = wrongMcqs.length + wrongMatch.length;
+
+      if (totalWrong === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-emerald-200 p-8 text-center space-y-2">
+            <i data-lucide="award" class="w-12 h-12 text-emerald-500 mx-auto"></i>
+            <h3 class="text-lg font-extrabold text-slate-900">لا توجد أخطاء مسجّلة حتى الآن!</h3>
+            <p class="text-sm text-slate-500">عند حل أسئلة الـ 90 MCQ أو التوصيل (Matching) والخطأ في أي سؤال، سيظهر هنا تلقائياً ملخص شامل لنقاط ضعفك مع الشرح المركّز.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      // Group MCQ mistakes by file
+      const fileBreakdown = FILES.map(f => {
+        const errCount = wrongMcqs.filter(m => m.fileId === f.id).length;
+        return { ...f, errCount };
+      }).filter(f => f.errCount > 0).sort((a, b) => b.errCount - a.errCount);
+
+      container.innerHTML = `
+        <div class="bg-gradient-to-l from-rose-900 to-slate-900 text-white rounded-2xl p-6 shadow-md flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-extrabold">ملخص أخطائك التشخيصي (${totalWrong} خطأ)</h2>
+            <p class="text-rose-200 text-sm mt-1">تم جمع كل النقاط التي أخطأت فيها مع الشرح المختصر لتركيز المراجعة عليها.</p>
+          </div>
+          <button id="btn-retry-wrong-mcqs" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm shadow transition">
+            مسح الأخطاء لإعادة المحاولة
+          </button>
+        </div>
+
+        ${fileBreakdown.length > 0 ? `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <h3 class="font-bold text-base text-slate-900 mb-3">توزيع الأخطاء حسب الملفات (الأكثر خطأً أولاً):</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              ${fileBreakdown.map(f => `
+                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-bold text-rose-900">ملف ${f.id}: ${f.titleAr}</div>
+                    <div class="text-xs text-rose-700 ltr">${f.name}</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-extrabold ltr">${f.errCount} خطأ</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        ${wrongMcqs.length > 0 ? `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h3 class="font-bold text-base text-rose-900">ملخص أخطاء أسئلة الـ MCQ (${wrongMcqs.length}):</h3>
+            ${wrongMcqs.map(m => {
+              const f = FILES.find(x => x.id === m.fileId);
+              return `
+                <div class="p-4 rounded-xl bg-rose-50/50 border border-rose-200 space-y-1.5">
+                  <div class="flex items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 rounded bg-rose-700 text-white font-bold ltr">Q${m.id}</span>
+                    <span class="font-bold text-slate-700">ملف ${f.id}: ${f.titleAr}</span>
+                  </div>
+                  <p class="text-sm font-bold text-slate-900 ltr text-left">${m.q}</p>
+                  <div class="text-xs text-rose-700 ltr text-left"><strong>Your answer:</strong> ${m.opts[state.mcqAns[m.id]]}</div>
+                  <div class="text-xs text-emerald-700 ltr text-left"><strong>Correct answer:</strong> ${m.opts[m.ans]}</div>
+                  <div class="text-sm text-slate-800 bg-white p-2.5 rounded-lg border border-slate-200 mt-1">
+                    <strong>الخلاصة والشرح:</strong> ${m.exp}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        ` : ""}
+
+        ${wrongMatch.length > 0 ? `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h3 class="font-bold text-base text-amber-900">ملخص أخطاء أسئلة التوصيل Matching (${wrongMatch.length}):</h3>
+            ${wrongMatch.map(w => `
+              <div class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-1">
+                <div class="text-xs font-bold text-amber-800">${w.setTitle}</div>
+                <p class="text-sm font-bold text-slate-900 ltr text-left">${w.pair.left}</p>
+                <div class="text-xs text-rose-700 ltr text-left"><strong>Your match:</strong> ${w.userVal}</div>
+                <div class="text-xs text-emerald-700 ltr text-left"><strong>Correct match:</strong> ${w.pair.right}</div>
+                <div class="text-xs text-slate-800 bg-white p-2 rounded border border-slate-200">${w.pair.exp}</div>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      `;
+
+      document.getElementById("btn-retry-wrong-mcqs").addEventListener("click", () => {
+        wrongMcqs.forEach(m => delete state.mcqAns[m.id]);
+        MATCHING_SETS.forEach(set => {
+          if (state.matchChecked[set.id]) {
+            const hasErr = set.pairs.some(p => state.matchSel[p.id] !== p.right);
+            if (hasErr) {
+              delete state.matchChecked[set.id];
+              set.pairs.forEach(p => { if (state.matchSel[p.id] !== p.right) delete state.matchSel[p.id]; });
+            }
+          }
+        });
+        save();
+        renderMistakes();
+      });
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    renderMCQs();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
